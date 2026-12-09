@@ -22,7 +22,7 @@ categories = ["compilers", "parser-implementations"]
 # `declare` supplies the arrangement surface's Topology reader and bounds.
 # The datum, reader, printer, and SPARQL/Turtle compilers stay kernel-free.
 # Core 0.5 cascade: 0.5.7 turns clean reuse on by default.
-ikigai-core = { version = "0.5.7", features = ["declare"] }
+ikigai-core = { version = "0.5.11", features = ["declare"] }
 async-trait = "0.1"
 
 # Slice 3c.2 lossless code-as-graph: the encoder content-addresses cons cells with a
