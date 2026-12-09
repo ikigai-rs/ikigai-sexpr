@@ -1,0 +1,2 @@
+(swappable :id "urn:example:swap"
+  (fallback))
