@@ -64,8 +64,9 @@
 //!
 //! ## What is refused, and why
 //!
-//! The grammar includes named swappable topologies, which only a running host can create. Everything
-//! else is refused, never skipped, with an error that says where ([`ArrangementError::at`])
+//! The grammar covers arrangements core can [`build`](ikigai_core::build), plus named
+//! swappable spaces, which only a running host can create. Everything else is refused,
+//! never skipped, with an error that says where ([`ArrangementError::at`])
 //! and why: an unknown form or option; a kind core refuses (`opaque`, `rewrite`, `chain`,
 //! `confine` where a space belongs); a door that matches by prefix or by a custom grammar; a
 //! template that does not parse; a part missing, extra, or stated twice; an `:id` under
