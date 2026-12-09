@@ -1636,3 +1636,73 @@ fn a_lossless_plan_takes_an_arrangement_file_to_a_built_space() {
         assert_eq!(rdf_to_sexpr(&turtle).unwrap(), parse(document).unwrap());
     }
 }
+
+#[test]
+fn swappable_space_round_trips() {
+    let tree = Topology::new(SpaceKind::Swappable)
+        .with_id(Some(iri("urn:example:swap")))
+        .child(Topology::new(SpaceKind::Fallback));
+    let text = topology_to_arrangement(&tree).unwrap();
+    assert_eq!(
+        text.trim(),
+        include_str!("fixtures/swappable.arrangement").trim()
+    );
+    assert_eq!(arrangement_to_topology(&text).unwrap(), tree);
+    assert_eq!(
+        turtle_to_arrangement(&arrangement_to_turtle(&text).unwrap()).unwrap(),
+        text
+    );
+    assert!(matches!(
+        build(&tree, &Registry::new()).err().unwrap(),
+        DeclarationError::Swappable { .. }
+    ));
+    refused(
+        "(swappable (fallback))",
+        "root (swappable)",
+        "a swappable space is always named",
+    );
+    refused(
+        "(swappable :id \"urn:x\")",
+        "root (swappable <urn:x>)",
+        "takes one space",
+    );
+    assert!(topology_to_arrangement(
+        &Topology::new(SpaceKind::Swappable).child(Topology::new(SpaceKind::Fallback))
+    )
+    .unwrap_err()
+    .reason
+    .contains("always named"));
+}
+
+#[test]
+fn swappable_spaces_count_toward_depth_and_node_bounds() {
+    let wrap = |inner: &str| format!("(swappable :id \"urn:swap\" {inner})");
+    let at_bound = wrap(&nested_fallbacks(MAX_DECLARATION_DEPTH - 1));
+    let tree = arrangement_to_topology(&at_bound).unwrap();
+    assert_eq!(
+        arrangement_to_topology(&topology_to_arrangement(&tree).unwrap()).unwrap(),
+        tree
+    );
+    let error =
+        arrangement_to_topology(&wrap(&nested_fallbacks(MAX_DECLARATION_DEPTH))).unwrap_err();
+    assert!(matches!(
+        core_refusal(&error),
+        DeclarationError::TooLarge {
+            bound: DeclarationBound::Depth,
+            ..
+        }
+    ));
+
+    let children = "(fallback)".repeat(MAX_DECLARATION_NODES - 2);
+    let at_bound = wrap(&format!("(fallback {children})"));
+    assert!(arrangement_to_topology(&at_bound).is_ok());
+    let over = wrap(&format!("(fallback {children}(fallback))"));
+    let error = arrangement_to_topology(&over).unwrap_err();
+    assert!(matches!(
+        core_refusal(&error),
+        DeclarationError::TooLarge {
+            bound: DeclarationBound::Nodes,
+            ..
+        }
+    ));
+}

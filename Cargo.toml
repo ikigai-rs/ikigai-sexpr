@@ -22,7 +22,7 @@ categories = ["compilers", "parser-implementations"]
 # `declare` supplies the arrangement surface's Topology reader and bounds.
 # The datum, reader, printer, and SPARQL/Turtle compilers stay kernel-free.
 # Core 0.5 cascade: 0.5.7 turns clean reuse on by default.
-ikigai-core = { version = "0.5.7", features = ["declare"] }
+ikigai-core = { version = "0.5.11", features = ["declare"] }
 async-trait = "0.1"
 
 # Slice 3c.2 lossless code-as-graph: the encoder content-addresses cons cells with a
@@ -40,6 +40,8 @@ oxrdfio = { version = "0.2", optional = true }
 # used directly.
 [target.'cfg(target_family = "wasm")'.dependencies]
 getrandom = { version = "0.3", features = ["wasm_js"] }
+# Newer oxrdf releases also use getrandom 0.4 through rand.
+getrandom-04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
 
 [features]
 # Every surface, and `space()`, which mounts them all: the query and graph compilers as

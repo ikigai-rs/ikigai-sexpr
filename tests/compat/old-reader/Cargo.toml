@@ -1,0 +1,6 @@
+[package]
+name = "old-reader-probe"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+ikigai-sexpr = "=0.6.0"

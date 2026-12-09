@@ -21,6 +21,7 @@
 //!        | (alias [:id "iri"] [:max-hops n] rule… space)          ; ik:Alias
 //!        | (limit "family" [:id "iri"] [:match prefix|exact|template])   ; ik:Limit
 //!        | (level "iri" [:seals ("prefix"…)] [:namespace "prefix"] space) ; ik:Level
+//!        | (swappable :id "iri" space)                ; ik:SwappableSpace, named
 //!        | (ref "iri")                               ; a named space declared EARLIER
 //! door  := (door "pattern" endpoint [:match exact|template] [:confined space])
 //! rule  := (exact "from" "to" [:resolve-at root]) | (prefix "from" "to" [:resolve-at root])
@@ -63,8 +64,9 @@
 //!
 //! ## What is refused, and why
 //!
-//! The grammar is exactly the arrangements core can [`build`](ikigai_core::build). Everything
-//! else is refused, never skipped, with an error that says where ([`ArrangementError::at`])
+//! The grammar covers arrangements core can [`build`](ikigai_core::build), plus named
+//! swappable spaces, which only a running host can create. Everything else is refused,
+//! never skipped, with an error that says where ([`ArrangementError::at`])
 //! and why: an unknown form or option; a kind core refuses (`opaque`, `rewrite`, `chain`,
 //! `confine` where a space belongs); a door that matches by prefix or by a custom grammar; a
 //! template that does not parse; a part missing, extra, or stated twice; an `:id` under
@@ -369,6 +371,7 @@ fn share(id: Option<&Iri>, kind: &SpaceKind) -> (usize, usize) {
                     .sum::<usize>();
             }
         }
+        SpaceKind::Swappable => {}
         SpaceKind::Mount { prefix } => text += prefix.len(),
         SpaceKind::Limit { family, .. } => text += family.len(),
         SpaceKind::Level { seals, namespace } => {
@@ -725,7 +728,7 @@ fn not_a_space(head: &str, at: &str) -> ArrangementError {
         ),
         other => format!(
             "unknown form `({other} …)`: a space is one of endpoints, fallback, mount, alias, \
-             limit, level, ref"
+             limit, level, swappable, ref"
         ),
     };
     ArrangementError::new(at, reason)
@@ -815,6 +818,27 @@ impl Reader {
                     )?);
                 }
                 tree
+            }
+            "swappable" => {
+                p.allow(&here, &["id"])?;
+                let Some(name) = id else {
+                    return Err(ArrangementError::new(
+                        &here,
+                        "a swappable space is always named: give it an `:id`",
+                    ));
+                };
+                let [inner] = p.args[..] else {
+                    return Err(count(&here, "(swappable …) takes one space", &p.args));
+                };
+                let kind = SpaceKind::Swappable;
+                let below = self.meet(Some(&name), &kind, depth, again, &here)?;
+                let child = self.space(
+                    inner,
+                    &format!("{here} › space"),
+                    depth + 1,
+                    below.as_deref(),
+                )?;
+                Topology::new(kind).with_id(Some(name)).child(child)
             }
             "mount" => {
                 p.allow(&here, &["id"])?;
@@ -1406,7 +1430,7 @@ fn count(at: &str, takes: &str, args: &[&Sexpr]) -> ArrangementError {
 /// space written in full where it is first met — in pre-order, as core's Turtle writes it —
 /// and as `(ref "iri")` after that.
 ///
-/// Refuses what the grammar cannot say, which is exactly what core cannot build: an opaque
+/// Refuses what the grammar cannot say: an opaque
 /// space, a closure rewrite, a chain, a confinement where a space belongs, a door that
 /// matches by prefix or by a custom grammar, a template that does not parse, and two different
 /// arrangements under one name (core's own Turtle would keep only the first).
@@ -1568,6 +1592,7 @@ impl Printer {
         let head = match &tree.kind {
             SpaceKind::EndpointSpace { .. } => "endpoints",
             SpaceKind::Fallback => "fallback",
+            SpaceKind::Swappable => "swappable",
             SpaceKind::Mount { .. } => "mount",
             SpaceKind::Alias { .. } => "alias",
             SpaceKind::Limit { .. } => "limit",
@@ -1644,6 +1669,17 @@ impl Printer {
                 for (i, child) in tree.children.iter().enumerate() {
                     children.push(self.space(child, &format!("{here} › layer {}", i + 1))?);
                 }
+            }
+            SpaceKind::Swappable => {
+                expect(1)?;
+                if tree.id.is_none() {
+                    return Err(ArrangementError::new(
+                        &here,
+                        "a swappable space is always named: give it an `:id`",
+                    ));
+                }
+                id_option(&mut header);
+                children.push(self.space(&tree.children[0], &format!("{here} › space"))?);
             }
             SpaceKind::Mount { prefix } => {
                 expect(1)?;
@@ -1909,8 +1945,8 @@ impl Endpoint for ArrangementToRdf {
                  `(endpoints (door \"pattern\" endpoint)…)`, `(fallback space…)`, \
                  `(mount \"prefix\" space)`, \
                  `(alias (exact \"from\" \"to\" [:resolve-at root])… space)`, `(limit \"family\")`, `(level \"iri\" :seals (\"prefix\"…) space)` or \
-                 `(ref \"iri\")`, with `:id \"iri\"` naming a space. What core cannot build \
-                 (opaque, rewrite, chain) is refused, never skipped. Comments are not kept.",
+                 `(swappable :id \"iri\" space)` or `(ref \"iri\")`, with `:id \"iri\"` naming a space. Swappable spaces are host-controlled and cannot be built from declarations. \
+                 Opaque spaces, rewrites and chains are refused. Comments are not kept.",
             )
             .verb(Verb::Source)
             .verb(Verb::Meta)
@@ -1961,7 +1997,7 @@ impl Endpoint for ArrangementFromRdf {
                  what core builds a space from) as its canonical s-expression — the inverse of \
                  urn:sexpr:arrangement-to-rdf, LOSSLESS and checked by reading the text back. \
                  Pipe the Turtle in (or pass `in=`). A named space met twice prints once, then as \
-                 `(ref \"iri\")`. What the s-expression cannot say, because core cannot build it \
+                 `(ref \"iri\")`. What the s-expression cannot say \
                  (an opaque space, a closure rewrite, a chain), is refused, never skipped.",
             )
             .verb(Verb::Source)

@@ -36,7 +36,7 @@ Followed by reading the source:
 
 - An arrangement error says where it is, as a path through the document (`at root (endpoints) ›
   door 2: …`), and why; many also say what is allowed instead (`a space is one of endpoints,
-  fallback, mount, alias, limit, level, ref`, `write (ref "…") to place the same space again`).
+  fallback, mount, alias, limit, level, swappable, ref`, `write (ref "…") to place the same space again`).
 - A compile error often carries an example of the right form (`a graph must be a list, e.g.
   (graph (ex:s ex:p ex:o))`).
 - A bound refusal names the bound and its number (nesting 512, 1,048,576 nodes, 32 MiB of text)
